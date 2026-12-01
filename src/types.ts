@@ -1,11 +1,18 @@
 export interface FlashcardQuestion {
   id: string;
   question: string;
+  imageUrl?: string;
   options: {
     A: string;
     B: string;
     C: string;
     D: string;
+  };
+  optionImages?: {
+    A?: string;
+    B?: string;
+    C?: string;
+    D?: string;
   };
   correctAnswer: 'A' | 'B' | 'C' | 'D';
   explanation?: string;
@@ -26,20 +33,48 @@ export interface UserAnswerResult {
 
 export type ThemeId =
   | 'cyber-purple'
+  | 'aurora-frost'
+  | 'sakura-glass'
+  | 'midnight-sapphire'
+  | 'amethyst-prism'
+  | 'jade-horizon'
+  | 'volcanic-ember'
   | 'tokyo-cyberpunk'
   | 'emerald-matrix'
   | 'ocean-abyss'
   | 'solar-flare'
   | 'synth-vaporwave'
   | 'carbon-stealth'
-  // 4 Exclusive Owner Themes:
+  // 6 Exclusive Owner / VIP Themes:
   | 'obsidian-gold'
   | 'cyber-neon-cyan'
   | 'deep-purple-glow'
-  | 'crimson-blood';
+  | 'crimson-blood'
+  | 'celestial-pearl'
+  | 'phantom-emerald'
+  // Exclusive GOD Elemental Page Themes:
+  | 'god-infernal'
+  | 'god-azure'
+  | 'god-emerald'
+  | 'god-solar'
+  | 'god-void'
+  | 'god-frost'
+  | 'god-phantom';
+
+export type GodStyleId =
+  | 'inferno-red'
+  | 'celestial-blue'
+  | 'emerald-venom'
+  | 'solar-gold'
+  | 'abyss-violet'
+  | 'frost-cyan'
+  | 'sakura-phantom';
+
+export type GodDisplayRole = 'god' | 'owner' | 'vip';
 
 export interface QuizSettings {
   themeId: ThemeId;
+  noTimer?: boolean;         // Mode kuis santai tanpa batas waktu
   readQuestionTimer: number; // default: 3 seconds (waktu membaca soal sebelum opsi muncul)
   questionTimer: number;     // default: 5 seconds (waktu memilih opsi setelah opsi muncul)
   answerTimer: number;       // default: 3 seconds (waktu kartu menampilkan kunci jawaban)
@@ -77,6 +112,10 @@ export type OwnerThemeId =
   | 'cyberpunk-void'
   | 'galactic-cosmos'
   | 'inferno-lava'
+  | 'aurora-glass'
+  | 'sakura-crystal'
+  | 'emerald-glass'
+  | 'frosted-obsidian'
   | 'default';
 
 export type OwnerNameEffect =
@@ -94,7 +133,19 @@ export type OwnerNameEffect =
   | 'purple-galaxy'
   | 'neon-mint'
   | 'ice-blue'
-  | 'electric-violet';
+  | 'electric-violet'
+  | 'prism-glass'
+  | 'sakura-blossom'
+  | 'aurora-borealis'
+  | 'cyber-lime'
+  | 'solar-eclipse'
+  | 'nebula-dream'
+  | 'frost-platinum'
+  | 'crimson-inferno'
+  | 'sovereign-gold'
+  | 'celestial-aegis'
+  | 'imperial-amethyst'
+  | 'royal-emerald';
 
 export type OwnerNameAnimation =
   | 'none'
@@ -110,25 +161,44 @@ export type OwnerNameAnimation =
   | 'floating-levitate'
   | 'heartbeat-pulse'
   | 'neon-breathe'
-  | 'crystal-prism';
+  | 'crystal-prism'
+  | 'liquid-glass'
+  | 'cyber-scan'
+  | 'meteor-glow'
+  | 'wave-glide'
+  | 'frost-shimmer'
+  | 'solar-flare-pulse'
+  | 'sovereign-float'
+  | 'royal-aurora'
+  | 'starlight-drift';
 
 // User Profile
 export interface UserProfile {
   username: string;
   displayName: string;
   avatar: string; // emoji or icon code e.g. "🐱", "🚀", "⚡"
+  bio?: string;
+  isProfilePublic?: boolean;
+  profileViews?: number;
+  profileLikes?: number;
+  likedBy?: string[];
   createdAt: string;
   totalScore: number;
   tryoutMatches: number;
   tryoutAvgAccuracy: number;
   pvpMatches: number;
   pvpWins: number;
+  isGod?: boolean;
   isOwner?: boolean;
   isVip?: boolean;
   activeBadgeId?: string;
   ownerThemeId?: OwnerThemeId;
   ownerNameEffect?: OwnerNameEffect;
   ownerNameAnimation?: OwnerNameAnimation;
+  godBorderStyle?: GodStyleId;
+  godTitleStyle?: GodStyleId;
+  godNameStyle?: GodStyleId;
+  godDisplayRole?: GodDisplayRole;
 }
 
 // Individual History: Tryout vs PvP
@@ -171,12 +241,17 @@ export interface PvPRoomPlayer {
   rank?: number;
   correctCount?: number;
   timeSpentSeconds?: number;
+  isGod?: boolean;
   isOwner?: boolean;
   isVip?: boolean;
   activeBadgeId?: string;
   ownerThemeId?: OwnerThemeId;
   ownerNameEffect?: OwnerNameEffect;
   ownerNameAnimation?: OwnerNameAnimation;
+  godBorderStyle?: GodStyleId;
+  godTitleStyle?: GodStyleId;
+  godNameStyle?: GodStyleId;
+  godDisplayRole?: GodDisplayRole;
 }
 
 export interface PvPRoom {
@@ -186,6 +261,7 @@ export interface PvPRoom {
   status: 'waiting' | 'in_game' | 'finished';
   questions: FlashcardQuestion[];
   quizTitle: string;
+  noTimer?: boolean; // Mode PvP santai tanpa waktu
   readQuestionTimer?: number; // in seconds (waktu baca soal)
   questionTimer: number; // in seconds (waktu menjawab)
   answerTimer?: number; // in seconds (waktu tinjau kunci jawaban)
@@ -203,21 +279,32 @@ export interface CustomBadgeItem {
   sizeFormatted: string;
 }
 
-// Global Leaderboard Item
+// Global Leaderboard / Public Profile Directory Entry
 export interface LeaderboardEntry {
   rank: number;
   username: string;
   displayName: string;
   avatar: string;
+  bio?: string;
+  isProfilePublic?: boolean;
+  profileViews?: number;
+  profileLikes?: number;
+  likedBy?: string[];
   totalScore: number;
   pvpMatches: number;
   pvpWins: number;
   tryoutMatches: number;
   tryoutAvgAccuracy: number;
   lastActive: string;
+  isGod?: boolean;
   isOwner?: boolean;
   isVip?: boolean;
   activeBadgeId?: string;
+  ownerThemeId?: OwnerThemeId;
   ownerNameEffect?: OwnerNameEffect;
   ownerNameAnimation?: OwnerNameAnimation;
+  godBorderStyle?: GodStyleId;
+  godTitleStyle?: GodStyleId;
+  godNameStyle?: GodStyleId;
+  godDisplayRole?: GodDisplayRole;
 }

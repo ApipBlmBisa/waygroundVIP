@@ -25,7 +25,8 @@ import {
   CheckCircle2,
   Lock,
   ShieldCheck,
-  KeyRound
+  KeyRound,
+  Infinity as InfinityIcon
 } from 'lucide-react';
 
 interface UploadAndSettingsProps {
@@ -86,6 +87,7 @@ export const UploadAndSettings: React.FC<UploadAndSettingsProps> = ({
       onStartQuiz(questions, title, file.name, {
         shuffleQuestions: localSettings.shuffleQuestions,
         shuffleOptions: localSettings.shuffleOptions,
+        noTimer: Boolean(localSettings.noTimer),
       });
     } catch (err: unknown) {
       setIsLoadingFile(false);
@@ -99,7 +101,9 @@ export const UploadAndSettings: React.FC<UploadAndSettingsProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      processFile(e.target.files[0]);
+      const selectedFile = e.target.files[0];
+      e.target.value = '';
+      processFile(selectedFile);
     }
   };
 
@@ -132,61 +136,91 @@ export const UploadAndSettings: React.FC<UploadAndSettingsProps> = ({
             Interaktif
           </span>
         </h1>
-
-        <p className="text-sm sm:text-base text-slate-300 max-w-xl mx-auto font-medium">
-          apip, daus, pano Gg
-        </p>
       </div>
 
       {/* Quick Settings Bar (Always Visible for Convenience) */}
       <div className="glass-panel rounded-2xl p-4 border border-white/15 flex flex-wrap items-center justify-between gap-4 shadow-lg">
         <div className="flex items-center gap-3 flex-wrap">
+          {/* No Timer / Untimed Mode Toggle */}
+          <button
+            type="button"
+            id="toggle-no-timer"
+            onClick={() => handleSettingChange('noTimer', !localSettings.noTimer)}
+            className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border text-xs font-extrabold transition-all cursor-pointer ${
+              localSettings.noTimer
+                ? 'bg-emerald-500/25 border-emerald-400/70 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.35)]'
+                : 'glass-tile text-slate-300 hover:text-white'
+            }`}
+            title="Mainkan kuis tanpa batas waktu (tidak ada jeda baca otomatis atau waktu habis)"
+          >
+            <InfinityIcon className={`w-4 h-4 ${localSettings.noTimer ? 'text-emerald-300' : 'text-slate-400'}`} />
+            <span>Tanpa Waktu: {localSettings.noTimer ? 'ON' : 'OFF'}</span>
+          </button>
+
           {/* Read Question Delay Timer */}
-          <div className="flex items-center gap-2 bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-700" title="Waktu jeda membaca soal sebelum opsi jawaban muncul">
-            <Clock className="w-4 h-4 text-cyan-400" />
-            <span className="text-xs font-semibold text-slate-300">Baca Soal:</span>
+          <div
+            className={`flex items-center gap-2 glass-tile px-3 py-1.5 rounded-xl transition-opacity ${
+              localSettings.noTimer ? 'opacity-40 pointer-events-none select-none' : ''
+            }`}
+            title="Waktu jeda membaca soal sebelum opsi jawaban muncul"
+          >
+            <Clock className="w-4 h-4 text-cyan-300" />
+            <span className="text-xs font-semibold text-slate-200">Baca Soal:</span>
             <input
               type="number"
               min="1"
               max="30"
+              disabled={Boolean(localSettings.noTimer)}
               value={localSettings.readQuestionTimer}
               onChange={(e) => handleSettingChange('readQuestionTimer', Math.max(1, parseInt(e.target.value) || 3))}
-              className="w-12 bg-slate-800 text-white font-bold text-center px-1 py-0.5 rounded border border-slate-600 focus:outline-none focus:border-cyan-400 text-sm"
+              className="w-12 glass-input text-white font-bold text-center px-1 py-0.5 rounded-lg focus:outline-none focus:border-cyan-400 text-sm"
               title="Waktu membaca soal sebelum opsi jawaban muncul"
             />
-            <span className="text-xs text-slate-400 font-medium">dtk</span>
+            <span className="text-xs text-slate-300 font-medium">dtk</span>
           </div>
 
           {/* Question Timer */}
-          <div className="flex items-center gap-2 bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-700" title="Waktu untuk memilih jawaban setelah opsi muncul">
-            <Clock className="w-4 h-4 text-indigo-400" />
-            <span className="text-xs font-semibold text-slate-300">Waktu Jawab:</span>
+          <div
+            className={`flex items-center gap-2 glass-tile px-3 py-1.5 rounded-xl transition-opacity ${
+              localSettings.noTimer ? 'opacity-40 pointer-events-none select-none' : ''
+            }`}
+            title="Waktu untuk memilih jawaban setelah opsi muncul"
+          >
+            <Clock className="w-4 h-4 text-indigo-300" />
+            <span className="text-xs font-semibold text-slate-200">Waktu Jawab:</span>
             <input
               type="number"
               min="2"
               max="60"
+              disabled={Boolean(localSettings.noTimer)}
               value={localSettings.questionTimer}
               onChange={(e) => handleSettingChange('questionTimer', Math.max(1, parseInt(e.target.value) || 5))}
-              className="w-12 bg-slate-800 text-white font-bold text-center px-1 py-0.5 rounded border border-slate-600 focus:outline-none focus:border-indigo-400 text-sm"
+              className="w-12 glass-input text-white font-bold text-center px-1 py-0.5 rounded-lg focus:outline-none focus:border-indigo-400 text-sm"
               title="Waktu berjalan untuk memilih jawaban soal"
             />
-            <span className="text-xs text-slate-400 font-medium">dtk</span>
+            <span className="text-xs text-slate-300 font-medium">dtk</span>
           </div>
 
           {/* Answer Timer */}
-          <div className="flex items-center gap-2 bg-slate-900/80 px-3 py-1.5 rounded-xl border border-slate-700" title="Waktu kartu memperlihatkan kunci jawaban di sisi belakang">
-            <Clock className="w-4 h-4 text-emerald-400" />
-            <span className="text-xs font-semibold text-slate-300">Tinjau Kunci:</span>
+          <div
+            className={`flex items-center gap-2 glass-tile px-3 py-1.5 rounded-xl transition-opacity ${
+              localSettings.noTimer ? 'opacity-40 pointer-events-none select-none' : ''
+            }`}
+            title="Waktu kartu memperlihatkan kunci jawaban di sisi belakang"
+          >
+            <Clock className="w-4 h-4 text-emerald-300" />
+            <span className="text-xs font-semibold text-slate-200">Tinjau Kunci:</span>
             <input
               type="number"
               min="1"
               max="30"
+              disabled={Boolean(localSettings.noTimer)}
               value={localSettings.answerTimer}
               onChange={(e) => handleSettingChange('answerTimer', Math.max(1, parseInt(e.target.value) || 3))}
-              className="w-12 bg-slate-800 text-white font-bold text-center px-1 py-0.5 rounded border border-slate-600 focus:outline-none focus:border-emerald-400 text-sm"
+              className="w-12 glass-input text-white font-bold text-center px-1 py-0.5 rounded-lg focus:outline-none focus:border-emerald-400 text-sm"
               title="Waktu kartu memperlihatkan kunci jawaban sebelum lanjut"
             />
-            <span className="text-xs text-slate-400 font-medium">dtk</span>
+            <span className="text-xs text-slate-300 font-medium">dtk</span>
           </div>
 
           {/* Sound Toggle */}
@@ -316,7 +350,7 @@ export const UploadAndSettings: React.FC<UploadAndSettingsProps> = ({
       {activeTab === 'upload' && (
         <div className="space-y-6">
           {/* Automatic Question & Option Randomization Feature Banner */}
-          <div className="glass-panel rounded-2xl p-4 border border-white/10 bg-slate-900/60 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md">
+          <div className="glass-panel rounded-2xl p-4 border border-white/15 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-md">
             <div className="flex items-start gap-3">
               <div className={`p-2.5 rounded-xl bg-white/10 ${currentTheme.accentClass} shrink-0 mt-0.5`}>
                 <Dices className="w-5 h-5" />
@@ -370,22 +404,22 @@ export const UploadAndSettings: React.FC<UploadAndSettingsProps> = ({
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
             onClick={() => fileInputRef.current?.click()}
-            className={`relative rounded-2xl p-5 sm:p-7 text-center border-2 border-dashed transition-all duration-300 cursor-pointer ${
+            className={`relative glass-card rounded-3xl p-6 sm:p-8 text-center border-2 border-dashed transition-all duration-300 cursor-pointer ${
               isDragging
-                ? `${currentTheme.cardBorderHighlight} bg-white/10 ${currentTheme.accentGlowClass} scale-[1.01]`
-                : `border-slate-700 hover:${currentTheme.cardBorderHighlight} bg-slate-900/50 hover:bg-slate-900/80`
+                ? `${currentTheme.cardBorderHighlight} brightness-115 ${currentTheme.accentGlowClass} scale-[1.01]`
+                : `border-white/25 hover:border-white/45 hover:brightness-110`
             }`}
           >
             <input
               type="file"
               ref={fileInputRef}
               onChange={handleFileChange}
-              accept=".xlsx, .xls, .csv"
+              accept=".xlsx, .xls, .csv, .tsv, .tex, .latex"
               className="hidden"
             />
 
-            <div className="max-w-md mx-auto flex flex-col items-center justify-center space-y-2.5">
-              <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${currentTheme.actionBtnGradient} flex items-center justify-center text-white ${currentTheme.accentGlowClass}`}>
+            <div className="relative z-10 max-w-md mx-auto flex flex-col items-center justify-center space-y-2.5">
+              <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${currentTheme.actionBtnGradient} flex items-center justify-center text-white border border-white/30 ${currentTheme.accentGlowClass}`}>
                 {isLoadingFile ? (
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
@@ -395,35 +429,44 @@ export const UploadAndSettings: React.FC<UploadAndSettingsProps> = ({
 
               <div>
                 <h3 className="text-base sm:text-lg font-bold text-white">
-                  Tarik & Taruh file Excel (.xlsx / .csv) di sini
+                  Tarik & Taruh file Excel (.xlsx / .csv) atau LaTeX (.tex) di sini
                 </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-300 mt-0.5">
                   atau <span className={`${currentTheme.accentClass} underline font-semibold`}>klik untuk memilih file dari komputer</span>
                 </p>
               </div>
 
-              <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-400">
-                <span className="px-2 py-0.5 rounded-md bg-slate-800/90 border border-slate-700 font-mono">.xlsx</span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-800/90 border border-slate-700 font-mono">.xls</span>
-                <span className="px-2 py-0.5 rounded-md bg-slate-800/90 border border-slate-700 font-mono">.csv</span>
+              <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5 text-[11px] text-slate-200">
+                <span className="px-2.5 py-0.5 rounded-lg glass-tile font-mono">.xlsx</span>
+                <span className="px-2.5 py-0.5 rounded-lg glass-tile font-mono">.xls</span>
+                <span className="px-2.5 py-0.5 rounded-lg glass-tile font-mono">.csv</span>
+                <span className="px-2.5 py-0.5 rounded-lg glass-tile font-mono">.tex (LaTeX)</span>
               </div>
             </div>
           </div>
 
           {/* Format Requirements Info & Template Downloader */}
           <div className="glass-panel rounded-2xl p-5 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
+            <div className="space-y-1.5">
               <h4 className="text-sm font-bold text-white flex items-center gap-2">
                 <FileSpreadsheet className="w-4 h-4 text-emerald-400" />
-                Format Kolom Excel yang Didukung
+                Format Kolom Excel (Support Teks, Rumus LaTeX & Visual Opsional)
               </h4>
-              <p className="text-xs text-slate-400 mt-1">
-                Kolom: <strong className="text-slate-200">Pertanyaan</strong>,{' '}
-                <strong className="text-slate-200">Pilihan A</strong>,{' '}
-                <strong className="text-slate-200">Pilihan B</strong>,{' '}
-                <strong className="text-slate-200">Pilihan C</strong>,{' '}
-                <strong className="text-slate-200">Pilihan D</strong>,{' '}
-                <strong className="text-slate-200">Kunci Jawaban</strong> (A/B/C/D)
+              <p className="text-xs text-slate-300">
+                Wajib: <strong className="text-white">Pertanyaan</strong>,{' '}
+                <strong className="text-white">Pilihan A</strong>,{' '}
+                <strong className="text-white">Pilihan B</strong>,{' '}
+                <strong className="text-white">Pilihan C</strong>,{' '}
+                <strong className="text-white">Pilihan D</strong>,{' '}
+                <strong className="text-white">Kunci Jawaban</strong> (A/B/C/D). Mendukung rumus <strong className="text-amber-200">LaTeX</strong> (<code className="px-1 py-0.5 rounded bg-white/10 text-[10px]">$...$</code>, <code className="px-1 py-0.5 rounded bg-white/10 text-[10px]">$$...$$</code>, <code className="px-1 py-0.5 rounded bg-white/10 text-[10px]">\frac</code>, <code className="px-1 py-0.5 rounded bg-white/10 text-[10px]">\sqrt</code>) maupun upload file <code className="px-1 py-0.5 rounded bg-white/10 text-[10px]">.tex</code> langsung.
+              </p>
+              <p className="text-xs text-cyan-200/90 flex items-start gap-1.5">
+                <ImageIcon className="w-3.5 h-3.5 text-cyan-300 shrink-0 mt-0.5" />
+                <span>
+                  Opsional Visual: Tambahkan kolom <strong className="text-white">Gambar Soal</strong>,{' '}
+                  <strong className="text-white">Gambar A–D</strong>, atau{' '}
+                  <strong className="text-white">Pembahasan</strong> (isi link URL gambar atau sisipkan gambar langsung ke dalam sel Excel <code className="px-1 py-0.5 rounded bg-white/10 text-[10px]">.xlsx</code>). File tanpa gambar tetap langsung terbaca!
+                </span>
               </p>
             </div>
 
@@ -494,6 +537,7 @@ export const UploadAndSettings: React.FC<UploadAndSettingsProps> = ({
                         onStartQuiz(quiz.questions, quiz.title, quiz.fileName, {
                           shuffleQuestions: localSettings.shuffleQuestions,
                           shuffleOptions: localSettings.shuffleOptions,
+                          noTimer: Boolean(localSettings.noTimer),
                         })
                       }
                       className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-gradient-to-r ${currentTheme.actionBtnGradient} hover:brightness-110 text-white text-xs font-bold shadow-md active:scale-95 transition-all cursor-pointer`}
@@ -535,6 +579,7 @@ export const UploadAndSettings: React.FC<UploadAndSettingsProps> = ({
                     onStartQuiz(preset.questions, preset.title, `${preset.title}.xlsx`, {
                       shuffleQuestions: localSettings.shuffleQuestions,
                       shuffleOptions: localSettings.shuffleOptions,
+                      noTimer: Boolean(localSettings.noTimer),
                     })
                   }
                   className={`flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r ${currentTheme.actionBtnGradient} hover:brightness-110 text-white text-xs font-extrabold ${currentTheme.accentGlowClass} active:scale-95 transition-all cursor-pointer`}

@@ -3,10 +3,11 @@ import { FlashcardQuestion, PvPRoom, PvPRoomPlayer, UserProfile, ThemeId } from 
 import { ThemePreset, getThemePreset } from '../utils/themes';
 import { PvPWebSocketManager } from '../utils/api';
 import { UserAvatar } from './UserAvatar';
-import { OwnerBadge, VipBadge } from './OwnerBadge';
+import { OwnerBadge, VipBadge, GodBadge } from './OwnerBadge';
 import { OwnerNameText } from './OwnerNameText';
 import { soundManager } from '../utils/audio';
 import { isArabicText } from '../utils/excelParser';
+import { MathText } from './MathText';
 import confetti from 'canvas-confetti';
 import {
   Trophy,
@@ -27,6 +28,10 @@ import {
   Check,
   X,
   Dices,
+  Infinity as InfinityIcon,
+  ZoomIn,
+  BookOpen,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface PvPGameViewProps {
@@ -84,6 +89,247 @@ interface UserAnswerSummary {
   scoreGained: number;
 }
 
+function getPvPAdaptiveQuestionFont(text: string, isArabic: boolean, hasImage: boolean): string {
+  const len = (text || '').length;
+  if (isArabic) {
+    if (len > 220) return 'font-arabic text-base sm:text-xl lg:text-2xl leading-relaxed';
+    if (len > 110) return 'font-arabic text-lg sm:text-2xl lg:text-[26px] leading-relaxed';
+    return 'font-arabic text-xl sm:text-3xl lg:text-[32px] leading-relaxed';
+  }
+  if (hasImage) {
+    if (len > 360) return 'font-display text-xs sm:text-sm lg:text-base leading-snug';
+    if (len > 200) return 'font-display text-sm sm:text-base lg:text-lg leading-snug';
+    if (len > 100) return 'font-display text-base sm:text-lg lg:text-xl leading-snug';
+    return 'font-display text-lg sm:text-xl lg:text-2xl leading-snug';
+  }
+  if (len > 450) return 'font-display text-xs sm:text-sm lg:text-base leading-snug';
+  if (len > 260) return 'font-display text-sm sm:text-base lg:text-lg leading-snug';
+  if (len > 130) return 'font-display text-base sm:text-xl lg:text-2xl leading-snug';
+  return 'font-display text-xl sm:text-2xl lg:text-[28px] leading-snug';
+}
+
+function getPvPAdaptiveOptionFont(text: string, isArabic: boolean, hasImg: boolean): string {
+  const len = (text || '').length;
+  if (isArabic) {
+    return len > 70
+      ? 'font-arabic text-sm sm:text-base lg:text-lg leading-relaxed'
+      : 'font-arabic text-base sm:text-lg lg:text-xl leading-relaxed';
+  }
+  if (hasImg) return 'text-xs sm:text-sm lg:text-base leading-snug';
+  if (len > 140) return 'text-xs sm:text-sm leading-snug';
+  if (len > 75) return 'text-xs sm:text-sm lg:text-base leading-snug';
+  return 'text-sm sm:text-base lg:text-lg leading-snug';
+}
+
+interface PvPQuestionBodyProps {
+  questionText: string;
+  imageUrl?: string;
+  currentQuestionIndex: number;
+  onZoomImage: (img: { src: string; caption?: string }) => void;
+}
+
+const PvPQuestionBody: React.FC<PvPQuestionBodyProps> = React.memo(
+  ({ questionText, imageUrl, currentQuestionIndex, onZoomImage }) => {
+    const safeQuestion = typeof questionText === 'string' ? questionText : String(questionText ?? '');
+    const hasQuestionImage = Boolean(imageUrl);
+    const isLongQuestion = safeQuestion.length > 180;
+
+    return (
+      <div
+        className={`my-auto w-full px-1 sm:px-3 lg:px-5 py-1 sm:py-2 ${
+          hasQuestionImage
+            ? 'grid grid-cols-1 lg:grid-cols-12 gap-4 items-center'
+            : 'flex flex-col items-center justify-center'
+        }`}
+      >
+        <div
+          className={`${
+            hasQuestionImage
+              ? 'lg:col-span-7 flex flex-col items-center lg:items-start text-center lg:text-left'
+              : `w-full flex flex-col ${isLongQuestion ? 'items-start text-left' : 'items-center text-center'}`
+          }`}
+        >
+          <span className="text-[10px] sm:text-xs tracking-widest text-indigo-300/80 uppercase font-semibold mb-1.5 flex items-center gap-1.5 font-display">
+            <HelpCircle className="w-3.5 h-3.5 text-indigo-400" />
+            Pertanyaan Kuis
+          </span>
+          <h2
+            dir="auto"
+            className={`w-full font-extrabold text-white tracking-tight drop-shadow-md break-words whitespace-pre-line ${getPvPAdaptiveQuestionFont(
+              safeQuestion,
+              isArabicText(safeQuestion),
+              hasQuestionImage
+            )}`}
+          >
+            <MathText text={safeQuestion} />
+          </h2>
+        </div>
+
+        {hasQuestionImage && imageUrl && (
+          <div className="lg:col-span-5 flex items-center justify-center">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onZoomImage({
+                  src: imageUrl,
+                  caption: `Visual Soal ${currentQuestionIndex + 1}`,
+                });
+              }}
+              className="quiz-option-btn group relative w-full max-w-[460px] rounded-2xl overflow-hidden border border-white/25 bg-slate-950/65 p-2 shadow-xl hover:border-cyan-400/60 transition-all cursor-zoom-in"
+              title="Klik untuk memperbesar gambar visual soal"
+            >
+              <img
+                src={imageUrl}
+                alt={`Visual Soal ${currentQuestionIndex + 1}`}
+                loading="eager"
+                decoding="async"
+                referrerPolicy="no-referrer"
+                className="w-full max-h-[190px] sm:max-h-[225px] object-contain rounded-xl mx-auto"
+              />
+              <span className="absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-950/80 border border-white/20 text-[10px] font-bold text-slate-200 opacity-85 group-hover:opacity-100 transition-opacity">
+                <ZoomIn className="w-3 h-3 text-cyan-300" />
+                Perbesar
+              </span>
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+);
+PvPQuestionBody.displayName = 'PvPQuestionBody';
+
+interface PvPOptionsGridProps {
+  options: FlashcardQuestion['options'];
+  optionImages?: FlashcardQuestion['optionImages'];
+  onSelectOption: (opt: 'A' | 'B' | 'C' | 'D') => void;
+  onZoomImage: (img: { src: string; caption?: string }) => void;
+}
+
+const PvPOptionsGrid: React.FC<PvPOptionsGridProps> = React.memo(
+  ({ options, optionImages, onSelectOption, onZoomImage }) => {
+    const safeOpts = options || { A: '', B: '', C: '', D: '' };
+    const hasAnyOptionImages = Boolean(
+      optionImages && (optionImages.A || optionImages.B || optionImages.C || optionImages.D)
+    );
+    const optionsList: Array<{ key: 'A' | 'B' | 'C' | 'D'; text: string; image?: string }> = [
+      { key: 'A', text: String(safeOpts.A ?? ''), image: optionImages?.A },
+      { key: 'B', text: String(safeOpts.B ?? ''), image: optionImages?.B },
+      { key: 'C', text: String(safeOpts.C ?? ''), image: optionImages?.C },
+      { key: 'D', text: String(safeOpts.D ?? ''), image: optionImages?.D },
+    ];
+
+    return (
+      <div
+        className={`grid gap-2.5 sm:gap-3.5 pt-1 animate-fade-in-up ${
+          hasAnyOptionImages ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-1 md:grid-cols-2'
+        }`}
+      >
+        {optionsList.map((opt, idx) => {
+          const style = OPTION_STYLES[opt.key];
+          const isArabicOpt = isArabicText(opt.text);
+          const hasOptImg = Boolean(opt.image);
+
+          return (
+            <button
+              key={opt.key}
+              type="button"
+              id={`pvp-option-${opt.key.toLowerCase()}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelectOption(opt.key);
+              }}
+              className={`quiz-option-btn group relative flex ${
+                hasAnyOptionImages
+                  ? 'flex-col items-stretch p-2.5 sm:p-3 gap-2'
+                  : 'items-center p-3 sm:p-3.5 lg:p-4 min-h-[54px] sm:min-h-[64px]'
+              } rounded-2xl glass-tile ${style.border} ${style.hover} text-left transition-colors duration-150 active:scale-[0.985] cursor-pointer shadow-md`}
+            >
+              {hasAnyOptionImages ? (
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <div
+                      className={`shrink-0 w-7 h-7 sm:w-8 sm:h-8 rounded-xl ${style.badgeBg} ${style.badgeText} flex items-center justify-center font-black text-sm sm:text-base shadow-md`}
+                    >
+                      {opt.key}
+                    </div>
+                    {hasOptImg && (
+                      <span
+                        role="button"
+                        tabIndex={-1}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onZoomImage({ src: opt.image!, caption: `Visual Pilihan ${opt.key}` });
+                        }}
+                        className="p-1 rounded-lg bg-slate-900/80 border border-white/15 text-slate-300 hover:text-cyan-300 hover:border-cyan-400/50 transition-colors"
+                        title={`Perbesar gambar opsi ${opt.key}`}
+                      >
+                        <ZoomIn className="w-3.5 h-3.5" />
+                      </span>
+                    )}
+                  </div>
+
+                  {hasOptImg && (
+                    <div className="w-full rounded-xl overflow-hidden bg-slate-950/65 border border-white/15 p-1 flex items-center justify-center">
+                      <img
+                        src={opt.image}
+                        alt={`Pilihan ${opt.key}`}
+                        loading="eager"
+                        decoding="async"
+                        referrerPolicy="no-referrer"
+                        className="w-full h-24 sm:h-28 object-contain rounded-lg"
+                      />
+                    </div>
+                  )}
+
+                  {opt.text && (
+                    <p
+                      dir="auto"
+                      className={`font-bold text-slate-100 group-hover:text-white harakat-text break-words text-center ${getPvPAdaptiveOptionFont(
+                        opt.text,
+                        isArabicOpt,
+                        true
+                      )}`}
+                    >
+                      <MathText text={opt.text} />
+                    </p>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div
+                    className={`shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${style.badgeBg} ${style.badgeText} flex items-center justify-center font-black text-base sm:text-lg shadow-md group-hover:scale-105 transition-transform duration-150 mr-3`}
+                  >
+                    {opt.key}
+                  </div>
+
+                  <div className="flex-1 min-w-0 overflow-visible" dir="auto">
+                    <p
+                      className={`font-bold text-slate-100 group-hover:text-white harakat-text break-words ${getPvPAdaptiveOptionFont(
+                        opt.text,
+                        isArabicOpt,
+                        false
+                      )}`}
+                    >
+                      <MathText text={opt.text} />
+                    </p>
+                  </div>
+
+                  <span className="hidden md:inline-block ml-2.5 px-2 py-0.5 rounded-md text-[11px] font-mono font-semibold text-slate-400 bg-slate-800/90 border border-slate-700/80 group-hover:border-slate-500 shadow-sm shrink-0">
+                    {idx + 1}
+                  </span>
+                </>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+);
+PvPOptionsGrid.displayName = 'PvPOptionsGrid';
+
 export const PvPGameView: React.FC<PvPGameViewProps> = ({
   room,
   currentUser,
@@ -100,16 +346,18 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
   const [isFlipped, setIsFlipped] = useState(false);
   type CardPhase = 'reading' | 'answering' | 'revealed' | 'transitioning';
 
-  // Timers (dapat disetel 0 atau 1 detik)
+  // Timers (dapat disetel 0 atau 1 detik, atau mode Tanpa Waktu)
   const readTimerTotal = typeof room.readQuestionTimer === 'number' ? Math.max(0, room.readQuestionTimer) : 2;
   const questionTimerTotal = typeof room.questionTimer === 'number' ? Math.max(0, room.questionTimer) : 5;
   const answerTimerTotal = typeof room.answerTimer === 'number' ? Math.max(0, room.answerTimer) : 3;
+  const isNoTimer = Boolean(room.noTimer || questionTimerTotal === 0);
 
-  const [cardPhase, setCardPhase] = useState<CardPhase>(readTimerTotal === 0 ? 'answering' : 'reading');
+  const [cardPhase, setCardPhase] = useState<CardPhase>(isNoTimer || readTimerTotal === 0 ? 'answering' : 'reading');
+  const [zoomedImage, setZoomedImage] = useState<{ src: string; caption?: string } | null>(null);
 
-  const [readTimerRemaining, setReadTimerRemaining] = useState(readTimerTotal);
-  const [questionTimerRemaining, setQuestionTimerRemaining] = useState(questionTimerTotal);
-  const [answerTimerRemaining, setAnswerTimerRemaining] = useState(answerTimerTotal);
+  const [readTimerRemaining, setReadTimerRemaining] = useState(isNoTimer ? 0 : readTimerTotal);
+  const [questionTimerRemaining, setQuestionTimerRemaining] = useState(isNoTimer ? 0 : questionTimerTotal);
+  const [answerTimerRemaining, setAnswerTimerRemaining] = useState(isNoTimer ? 0 : answerTimerTotal);
 
   // Scores
   const [playerScore, setPlayerScore] = useState(0);
@@ -129,14 +377,34 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
   const advanceTimeoutRef = useRef<number | null>(null);
   const timerRef = useRef<number | null>(null);
   const questionStartTimeRef = useRef<number>(Date.now());
+  const gameStartTimeRef = useRef<number>(Date.now());
 
   // Live Scoreboard
   const [liveScores, setLiveScores] = useState<
-    { username: string; avatar: string; score: number; currentQuestionIndex: number; hasFinished: boolean }[]
+    {
+      username: string;
+      avatar: string;
+      score: number;
+      currentQuestionIndex: number;
+      hasFinished: boolean;
+      isGod?: boolean;
+      isOwner?: boolean;
+      isVip?: boolean;
+      activeBadgeId?: string;
+      godBorderStyle?: any;
+      godTitleStyle?: any;
+      godNameStyle?: any;
+      godDisplayRole?: any;
+    }[]
   >([]);
 
   // Final Results Leaderboard
   const [finalResults, setFinalResults] = useState<PvPRoomPlayer[] | null>(null);
+
+  // GOD-Exclusive Live PvP Score Editor State
+  const [showGodPvPScoreEditor, setShowGodPvPScoreEditor] = useState(false);
+  const [godScoreTarget, setGodScoreTarget] = useState(currentUser.username);
+  const [godScoreValue, setGodScoreValue] = useState('0');
 
   const totalQuestions = room.questions.length;
   const currentQuestion: FlashcardQuestion | undefined = room.questions[currentQuestionIndex];
@@ -149,9 +417,23 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
   useEffect(() => {
     const unsub = wsManager.onMessage((data) => {
       if (data.type === 'LIVE_SCOREBOARD') {
-        setLiveScores(data.scores || []);
+        const nextScores = data.scores || [];
+        setLiveScores(nextScores);
+        const myEntry = nextScores.find(
+          (s: any) => String(s.username || '').toLowerCase() === currentUser.username.toLowerCase()
+        );
+        if (myEntry && typeof myEntry.score === 'number') {
+          setPlayerScore(myEntry.score);
+        }
       } else if (data.type === 'GAME_FINISHED') {
-        setFinalResults(data.finalLeaderboard || []);
+        const nextFinal = data.finalLeaderboard || [];
+        setFinalResults(nextFinal);
+        const myFinal = nextFinal.find(
+          (s: any) => String(s.username || '').toLowerCase() === currentUser.username.toLowerCase()
+        );
+        if (myFinal && typeof myFinal.score === 'number') {
+          setPlayerScore(myFinal.score);
+        }
         try {
           confetti({
             particleCount: 90,
@@ -165,7 +447,24 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
     });
 
     return () => unsub();
-  }, [wsManager]);
+  }, [wsManager, currentUser.username]);
+
+  const handleApplyGodPvPScore = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!currentUser.isGod) return;
+    const parsed = Math.max(0, Math.round(Number(godScoreValue) || 0));
+    wsManager.send({
+      type: 'GOD_SET_PVP_SCORE',
+      roomCode: room.code,
+      actorUsername: currentUser.username,
+      targetUsername: godScoreTarget,
+      newScore: parsed,
+    });
+    if (godScoreTarget.toLowerCase() === currentUser.username.toLowerCase()) {
+      setPlayerScore(parsed);
+    }
+    setShowGodPvPScoreEditor(false);
+  };
 
   // Reveal options early (skip reading delay)
   const handleRevealOptionsEarly = useCallback(() => {
@@ -192,21 +491,20 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
 
     // Step 2: At 320ms, card is edge-on (90 degrees). Swap index and reset timers
     advanceTimeoutRef.current = window.setTimeout(() => {
+      setZoomedImage(null);
       if (currentQuestionIndex + 1 < totalQuestions) {
         setCurrentQuestionIndex((prev) => prev + 1);
-        const nextPhase: CardPhase = readTimerTotal === 0 ? 'answering' : 'reading';
+        const nextPhase: CardPhase = isNoTimer || readTimerTotal === 0 ? 'answering' : 'reading';
         setCardPhase(nextPhase);
         setCurrentResult(null);
-        setReadTimerRemaining(readTimerTotal);
-        setQuestionTimerRemaining(questionTimerTotal);
-        setAnswerTimerRemaining(answerTimerTotal);
+        setReadTimerRemaining(isNoTimer ? 0 : readTimerTotal);
+        setQuestionTimerRemaining(isNoTimer ? 0 : questionTimerTotal);
+        setAnswerTimerRemaining(isNoTimer ? 0 : answerTimerTotal);
         questionStartTimeRef.current = Date.now();
       } else {
         // All questions completed!
         setHasFinishedGame(true);
-        const totalTimeSpent = Math.round(
-          totalQuestions * (readTimerTotal + questionTimerTotal + answerTimerTotal)
-        );
+        const totalTimeSpent = Math.max(1, Math.round((Date.now() - gameStartTimeRef.current) / 1000));
         wsManager.send({
           type: 'PLAYER_FINISHED',
           roomCode: room.code,
@@ -225,6 +523,7 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
   }, [
     currentQuestionIndex,
     totalQuestions,
+    isNoTimer,
     readTimerTotal,
     questionTimerTotal,
     answerTimerTotal,
@@ -309,9 +608,9 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
     ]
   );
 
-  // Automated 3-Phase Loop Engine (100ms precision tick)
+  // Automated 3-Phase Loop Engine (100ms precision tick; disabled when isNoTimer)
   useEffect(() => {
-    if (hasFinishedGame || finalResults || !currentQuestion) {
+    if (hasFinishedGame || finalResults || !currentQuestion || isNoTimer) {
       if (timerRef.current) {
         clearInterval(timerRef.current);
         timerRef.current = null;
@@ -323,7 +622,6 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
 
     timerRef.current = window.setInterval(() => {
       if (cardPhase === 'reading') {
-        // FASE 1: Membaca Soal (opsi belum muncul)
         if (readTimerTotal === 0) {
           setCardPhase('answering');
           questionStartTimeRef.current = Date.now();
@@ -340,15 +638,12 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
           return nextVal;
         });
       } else if (cardPhase === 'answering') {
-        // FASE 2: Menjawab Soal (opsi A-D aktif)
         if (questionTimerTotal === 0) {
-          // 0 dtk = Tanpa batas waktu (unlimited)
           return;
         }
         setQuestionTimerRemaining((prev) => {
           const nextVal = prev - intervalMs / 1000;
           if (nextVal <= 0) {
-            // Waktu habis! Otomatis simpan Tidak Dijawab/Salah dan LANGSUNG FLIP 3D
             handleAnswerSelect(null, true);
             return 0;
           }
@@ -358,7 +653,6 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
           return nextVal;
         });
       } else if (cardPhase === 'revealed' && isFlipped) {
-        // FASE 3: Sisi Belakang Kunci Jawaban (Auto-Next saat timer habis)
         if (answerTimerTotal === 0) {
           if (!isAdvancingRef.current) {
             advanceToNext();
@@ -386,6 +680,7 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
     hasFinishedGame,
     finalResults,
     currentQuestion,
+    isNoTimer,
     cardPhase,
     isFlipped,
     readTimerTotal,
@@ -395,10 +690,18 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
     advanceToNext,
   ]);
 
-  // Keyboard Shortcuts (Space/Enter to reveal or advance, 1-4 / A-D to pick option)
+  // Keyboard Shortcuts (Escape to close zoom, Space/Enter to reveal or advance, 1-4 / A-D to pick option)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) return;
+
+      if (zoomedImage) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setZoomedImage(null);
+        }
+        return;
+      }
 
       if (cardPhase === 'reading' || cardPhase === 'transitioning') {
         if (e.key === ' ' || e.key === 'Enter') {
@@ -421,7 +724,7 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [cardPhase, isFlipped, handleRevealOptionsEarly, handleAnswerSelect, advanceToNext]);
+  }, [cardPhase, isFlipped, zoomedImage, handleRevealOptionsEarly, handleAnswerSelect, advanceToNext]);
 
   // Clean up advance timer
   useEffect(() => {
@@ -431,7 +734,7 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
   }, []);
 
   // Urgency indicator for answering
-  const timerUrgent = questionTimerTotal > 0 && cardPhase === 'answering' && questionTimerRemaining <= 2;
+  const timerUrgent = !isNoTimer && questionTimerTotal > 0 && cardPhase === 'answering' && questionTimerRemaining <= 2;
   const readProgressPct = readTimerTotal > 0 ? Math.max(0, Math.min(100, (readTimerRemaining / readTimerTotal) * 100)) : 0;
   const questionProgressPct = questionTimerTotal > 0
     ? Math.max(0, Math.min(100, (questionTimerRemaining / questionTimerTotal) * 100))
@@ -473,26 +776,32 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
             {/* 2nd Place */}
             {finalResults[1] && (
               <div className={`p-3 sm:p-4 rounded-2xl text-center flex flex-col items-center ${
-                finalResults[1].isOwner
+                finalResults[1].isGod
+                  ? 'bg-gradient-to-b from-[#2a0308] to-slate-950 border-2 border-red-500/75 shadow-[0_0_22px_rgba(239,68,68,0.3)]'
+                  : finalResults[1].isOwner
                   ? 'bg-gradient-to-b from-amber-950/50 to-slate-950 border-2 border-amber-400/60 shadow-[0_0_20px_rgba(251,191,36,0.2)]'
                   : 'bg-slate-950/80 border border-slate-700'
               }`}>
                 <span className="w-6 h-6 rounded-full bg-slate-600 text-white text-xs font-black flex items-center justify-center mb-1">
                   2
                 </span>
-                <div className="my-1">
-                  <UserAvatar avatar={finalResults[1].avatar} size="md" />
+                <div className="my-1 overflow-visible">
+                  <UserAvatar avatar={finalResults[1].avatar} size="md" isGod={Boolean(finalResults[1].isGod)} godStyle={finalResults[1].godBorderStyle} />
                 </div>
                 <div className="flex items-center justify-center gap-1 max-w-full flex-wrap">
                   <OwnerNameText
                     name={finalResults[1].username}
+                    isGod={finalResults[1].isGod}
                     isOwner={finalResults[1].isOwner}
                     isVip={finalResults[1].isVip}
                     effect={finalResults[1].ownerNameEffect}
                     animation={finalResults[1].ownerNameAnimation}
+                    godStyle={finalResults[1].godNameStyle}
                     className="text-xs font-bold truncate max-w-full"
                   />
-                  {finalResults[1].isOwner ? (
+                  {finalResults[1].isGod ? (
+                    <GodBadge size="xs" godStyle={finalResults[1].godTitleStyle} displayRole={finalResults[1].godDisplayRole} badgeId={finalResults[1].activeBadgeId} />
+                  ) : finalResults[1].isOwner ? (
                     <OwnerBadge isOwner={true} badgeId={finalResults[1].activeBadgeId} size="xs" showLabel />
                   ) : finalResults[1].isVip ? (
                     <VipBadge size="xs" showLabel />
@@ -507,27 +816,33 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
             {/* 1st Place */}
             {finalResults[0] && (
               <div className={`p-4 sm:p-5 rounded-2xl text-center flex flex-col items-center -mt-4 ${
-                finalResults[0].isOwner
+                finalResults[0].isGod
+                  ? 'bg-gradient-to-b from-[#3b040c] via-slate-900 to-[#240207] border-2 border-red-500 shadow-[0_0_32px_rgba(239,68,68,0.5)] ring-2 ring-red-500/40'
+                  : finalResults[0].isOwner
                   ? 'bg-gradient-to-b from-amber-950/70 via-slate-900 to-amber-950/40 border-2 border-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.4)] ring-2 ring-amber-400/40'
                   : 'bg-amber-950/50 border-2 border-amber-400 shadow-[0_0_25px_rgba(245,158,11,0.25)]'
               }`}>
-                <Crown className="w-6 h-6 text-amber-400 animate-bounce mb-1" />
+                <Crown className={`w-6 h-6 ${finalResults[0].isGod ? 'text-red-400' : 'text-amber-400'} animate-bounce mb-1`} />
                 <span className="w-7 h-7 rounded-full bg-amber-400 text-slate-950 text-xs font-black flex items-center justify-center mb-1 shadow">
                   1
                 </span>
-                <div className="my-1">
-                  <UserAvatar avatar={finalResults[0].avatar} size="lg" />
+                <div className="my-1 overflow-visible">
+                  <UserAvatar avatar={finalResults[0].avatar} size="lg" isGod={Boolean(finalResults[0].isGod)} godStyle={finalResults[0].godBorderStyle} />
                 </div>
                 <div className="flex items-center justify-center gap-1 max-w-full flex-wrap">
                   <OwnerNameText
                     name={finalResults[0].username}
+                    isGod={finalResults[0].isGod}
                     isOwner={finalResults[0].isOwner}
                     isVip={finalResults[0].isVip}
                     effect={finalResults[0].ownerNameEffect}
                     animation={finalResults[0].ownerNameAnimation}
+                    godStyle={finalResults[0].godNameStyle}
                     className="text-sm font-black truncate max-w-full"
                   />
-                  {finalResults[0].isOwner ? (
+                  {finalResults[0].isGod ? (
+                    <GodBadge size="xs" godStyle={finalResults[0].godTitleStyle} displayRole={finalResults[0].godDisplayRole} badgeId={finalResults[0].activeBadgeId} />
+                  ) : finalResults[0].isOwner ? (
                     <OwnerBadge isOwner={true} badgeId={finalResults[0].activeBadgeId} size="xs" showLabel />
                   ) : finalResults[0].isVip ? (
                     <VipBadge size="xs" showLabel />
@@ -542,26 +857,32 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
             {/* 3rd Place */}
             {finalResults[2] && (
               <div className={`p-3 sm:p-4 rounded-2xl text-center flex flex-col items-center ${
-                finalResults[2].isOwner
+                finalResults[2].isGod
+                  ? 'bg-gradient-to-b from-[#2a0308] to-slate-950 border-2 border-red-500/75 shadow-[0_0_22px_rgba(239,68,68,0.3)]'
+                  : finalResults[2].isOwner
                   ? 'bg-gradient-to-b from-amber-950/50 to-slate-950 border-2 border-amber-400/60 shadow-[0_0_20px_rgba(251,191,36,0.2)]'
                   : 'bg-slate-950/80 border border-amber-900/60'
               }`}>
                 <span className="w-6 h-6 rounded-full bg-amber-800 text-amber-100 text-xs font-black flex items-center justify-center mb-1">
                   3
                 </span>
-                <div className="my-1">
-                  <UserAvatar avatar={finalResults[2].avatar} size="md" />
+                <div className="my-1 overflow-visible">
+                  <UserAvatar avatar={finalResults[2].avatar} size="md" isGod={Boolean(finalResults[2].isGod)} godStyle={finalResults[2].godBorderStyle} />
                 </div>
                 <div className="flex items-center justify-center gap-1 max-w-full flex-wrap">
                   <OwnerNameText
                     name={finalResults[2].username}
+                    isGod={finalResults[2].isGod}
                     isOwner={finalResults[2].isOwner}
                     isVip={finalResults[2].isVip}
                     effect={finalResults[2].ownerNameEffect}
                     animation={finalResults[2].ownerNameAnimation}
+                    godStyle={finalResults[2].godNameStyle}
                     className="text-xs font-bold truncate max-w-full"
                   />
-                  {finalResults[2].isOwner ? (
+                  {finalResults[2].isGod ? (
+                    <GodBadge size="xs" godStyle={finalResults[2].godTitleStyle} displayRole={finalResults[2].godDisplayRole} badgeId={finalResults[2].activeBadgeId} />
+                  ) : finalResults[2].isOwner ? (
                     <OwnerBadge isOwner={true} badgeId={finalResults[2].activeBadgeId} size="xs" showLabel />
                   ) : finalResults[2].isVip ? (
                     <VipBadge size="xs" showLabel />
@@ -577,10 +898,70 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
 
         {/* Detailed Leaderboard Table */}
         <div className="bg-slate-900/90 border border-slate-800 rounded-2xl overflow-hidden shadow-xl">
-          <div className="p-3 bg-slate-950/60 border-b border-slate-800 text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
+          <div className="p-3 bg-slate-950/60 border-b border-slate-800 text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between gap-2">
             <span>Peringkat & Pemain</span>
-            <span>Skor Akhir</span>
+            <div className="flex items-center gap-2">
+              {currentUser.isGod && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = finalResults[0]?.username || currentUser.username;
+                    setGodScoreTarget(target);
+                    setGodScoreValue(String(finalResults.find((p) => p.username === target)?.score ?? playerScore));
+                    setShowGodPvPScoreEditor((v) => !v);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-red-950/80 hover:bg-red-900 border border-red-500/50 text-red-200 text-[10px] font-bold normal-case inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-3 h-3" />
+                  <span>Edit Skor PvP (GOD)</span>
+                </button>
+              )}
+              <span>Skor Akhir</span>
+            </div>
           </div>
+          {showGodPvPScoreEditor && currentUser.isGod && (
+            <form
+              onSubmit={handleApplyGodPvPScore}
+              className="p-3 bg-red-950/35 border-b border-red-500/30 flex flex-wrap items-center gap-2 text-xs"
+            >
+              <select
+                value={godScoreTarget}
+                onChange={(e) => {
+                  const u = e.target.value;
+                  setGodScoreTarget(u);
+                  const found = finalResults.find((p) => p.username === u);
+                  setGodScoreValue(String(found?.score ?? 0));
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-white font-mono text-xs"
+              >
+                {finalResults.map((p) => (
+                  <option key={p.username} value={p.username}>
+                    @{p.username} ({p.score} pt)
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                min={0}
+                value={godScoreValue}
+                onChange={(e) => setGodScoreValue(e.target.value)}
+                className="w-28 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-amber-400/60 text-amber-200 font-mono font-bold text-xs outline-none"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
+              >
+                Terapkan
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowGodPvPScoreEditor(false)}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs cursor-pointer"
+              >
+                Tutup
+              </button>
+            </form>
+          )}
           <div className="divide-y divide-slate-800/80">
             {finalResults.map((player) => {
               const isMe = player.username.toLowerCase() === currentUser.username.toLowerCase();
@@ -588,7 +969,9 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
                 <div
                   key={player.username}
                   className={`p-3.5 flex items-center justify-between transition-colors ${
-                    player.isOwner
+                    player.isGod
+                      ? 'bg-gradient-to-r from-[#240207] via-slate-950 to-[#33040a] border-l-4 border-l-red-500'
+                      : player.isOwner
                       ? 'bg-gradient-to-r from-amber-950/40 via-slate-950 to-amber-950/20 border-l-4 border-l-amber-400'
                       : isMe
                       ? 'bg-purple-950/40 border-l-4 border-l-purple-500'
@@ -609,20 +992,24 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
                     >
                       {player.rank}
                     </span>
-                    <div>
-                      <UserAvatar avatar={player.avatar} size="sm" />
+                    <div className="overflow-visible">
+                      <UserAvatar avatar={player.avatar} size="sm" isGod={Boolean(player.isGod)} godStyle={player.godBorderStyle} />
                     </div>
                     <div>
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <OwnerNameText
                           name={player.username}
+                          isGod={player.isGod}
                           isOwner={player.isOwner}
                           isVip={player.isVip}
                           effect={player.ownerNameEffect}
                           animation={player.ownerNameAnimation}
+                          godStyle={player.godNameStyle}
                           className="text-sm font-bold"
                         />
-                        {player.isOwner ? (
+                        {player.isGod ? (
+                          <GodBadge size="xs" godStyle={player.godTitleStyle} displayRole={player.godDisplayRole} badgeId={player.activeBadgeId} />
+                        ) : player.isOwner ? (
                           <OwnerBadge
                             isOwner={true}
                             badgeId={player.activeBadgeId}
@@ -713,22 +1100,21 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
   }
 
   // =========================================================
-  // ACTIVE PVP GAMEPLAY: FLIP 3D FLASHCARD (MATCHING INDIVIDU)
+  // ACTIVE PVP GAMEPLAY: WIDE FLIP 3D FLASHCARD WITH VISUALS
   // =========================================================
-  const optionsList: Array<{ key: 'A' | 'B' | 'C' | 'D'; text: string }> = currentQuestion
-    ? [
-        { key: 'A', text: currentQuestion.options.A },
-        { key: 'B', text: currentQuestion.options.B },
-        { key: 'C', text: currentQuestion.options.C },
-        { key: 'D', text: currentQuestion.options.D },
-      ]
-    : [];
+  const backCorrectKey = displayedBackQuestion?.correctAnswer;
+  const backCorrectImage =
+    displayedBackQuestion && backCorrectKey ? displayedBackQuestion.optionImages?.[backCorrectKey] : undefined;
+  const backCorrectText =
+    displayedBackQuestion && backCorrectKey && displayedBackQuestion.options
+      ? displayedBackQuestion.options[backCorrectKey] || ''
+      : '';
 
   return (
-    <div className="w-full max-w-4xl mx-auto p-2 sm:p-4 space-y-4 animate-fade-in">
+    <div className="quiz-perf-mode w-full max-w-[1480px] mx-auto px-1 sm:px-2 py-1 space-y-2.5 animate-fade-in">
       {/* Top Live PvP Scoreboard Bar */}
-      <div className="p-3 rounded-2xl bg-slate-950/80 border border-white/10 backdrop-blur-md flex items-center justify-between shadow-lg">
-        <div className="flex items-center gap-2">
+      <div className="px-3 py-2 rounded-2xl glass-panel flex items-center justify-between gap-2 shadow-lg">
+        <div className="flex items-center gap-2 shrink-0">
           <span className="px-2.5 py-1 rounded-xl bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[11px] font-bold uppercase flex items-center gap-1.5 shadow-sm">
             <Swords className="w-3.5 h-3.5 text-amber-400" />
             <span>PvP Live</span>
@@ -736,6 +1122,12 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
           <span className="text-xs font-bold text-slate-200">
             Room: <strong className="text-purple-300 font-mono">{room.code}</strong>
           </span>
+          {isNoTimer && (
+            <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/45 text-emerald-200 text-[10px] font-bold">
+              <InfinityIcon className="w-3 h-3 text-emerald-300" />
+              Tanpa Waktu
+            </span>
+          )}
         </div>
 
         {/* Live Standings Avatars */}
@@ -747,7 +1139,9 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
                 <div
                   key={s.username}
                   className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs whitespace-nowrap transition-all ${
-                    s.isOwner
+                    s.isGod
+                      ? 'bg-gradient-to-r from-[#240207] to-slate-900 border border-red-500/75 text-red-200 font-bold shadow-[0_0_14px_rgba(239,68,68,0.3)]'
+                      : s.isOwner
                       ? 'bg-gradient-to-r from-amber-950/70 to-slate-900 border border-amber-400/60 text-amber-300 font-bold shadow-[0_0_12px_rgba(251,191,36,0.2)]'
                       : isMe
                       ? 'bg-purple-900/70 border border-purple-400/60 text-white font-bold shadow-sm'
@@ -755,13 +1149,15 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
                   }`}
                   title={`@${s.username}: ${s.score} pt`}
                 >
-                  <div className="relative">
-                    <UserAvatar avatar={s.avatar} size="xs" />
+                  <div className="relative overflow-visible">
+                    <UserAvatar avatar={s.avatar} size="xs" isGod={Boolean(s.isGod)} godStyle={s.godBorderStyle} />
                   </div>
                   <span className="text-[11px] font-semibold truncate max-w-[55px] sm:max-w-[80px]">
                     @{s.username}
                   </span>
-                  {s.isOwner ? (
+                  {s.isGod ? (
+                    <GodBadge size="xs" godStyle={s.godTitleStyle} displayRole={s.godDisplayRole} badgeId={s.activeBadgeId} />
+                  ) : s.isOwner ? (
                     <OwnerBadge isOwner={true} badgeId={s.activeBadgeId} size="xs" showLabel />
                   ) : s.isVip ? (
                     <VipBadge size="xs" showLabel={false} />
@@ -773,36 +1169,106 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
           </div>
         )}
 
-        {/* Player's Current Score */}
-        <div className="text-right pl-2">
-          <span className="text-lg font-black text-amber-400 font-mono drop-shadow">{playerScore}</span>
-          <span className="text-[10px] text-slate-400 block -mt-1 font-semibold">poin</span>
+        {/* Player's Current Score & GOD Live Score Editor Trigger */}
+        <div className="flex items-center gap-2 pl-2 shrink-0">
+          {currentUser.isGod && (
+            <button
+              type="button"
+              onClick={() => {
+                setGodScoreTarget(currentUser.username);
+                setGodScoreValue(String(playerScore));
+                setShowGodPvPScoreEditor((v) => !v);
+              }}
+              className="px-2 py-1 rounded-xl bg-red-950/80 hover:bg-red-900 border border-red-500/55 text-red-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              title="Edit Skor PvP Live (Khusus GOD)"
+            >
+              <SlidersHorizontal className="w-3 h-3" />
+              <span className="hidden sm:inline">Edit Skor</span>
+            </button>
+          )}
+          <div className="text-right">
+            <span className="text-lg font-black text-amber-400 font-mono drop-shadow">{playerScore}</span>
+            <span className="text-[10px] text-slate-400 block -mt-1 font-semibold">poin</span>
+          </div>
         </div>
       </div>
 
-      {/* 3D Flipping Card Container */}
-      <div className="w-full perspective-1000 select-none" id="pvp-card-container">
+      {/* Inline GOD Live PvP Score Editor Bar */}
+      {showGodPvPScoreEditor && currentUser.isGod && (
+        <form
+          onSubmit={handleApplyGodPvPScore}
+          className="px-3 py-2 rounded-2xl bg-slate-950/90 border border-red-500/55 flex flex-wrap items-center justify-between gap-2 text-xs shadow-lg"
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-red-300 font-black text-[11px] uppercase tracking-wider">Edit Skor PvP Live (GOD):</span>
+            <select
+              value={godScoreTarget}
+              onChange={(e) => {
+                const u = e.target.value;
+                setGodScoreTarget(u);
+                const found =
+                  liveScores.find((p) => p.username.toLowerCase() === u.toLowerCase()) ||
+                  room.players.find((p) => p.username.toLowerCase() === u.toLowerCase());
+                setGodScoreValue(String(found?.score ?? (u === currentUser.username ? playerScore : 0)));
+              }}
+              className="px-2 py-1 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs"
+            >
+              {(liveScores.length > 0 ? liveScores : room.players).map((p) => (
+                <option key={p.username} value={p.username}>
+                  @{p.username} ({p.score} pt)
+                </option>
+              ))}
+            </select>
+            <input
+              type="number"
+              min={0}
+              value={godScoreValue}
+              onChange={(e) => setGodScoreValue(e.target.value)}
+              className="w-24 px-2 py-1 rounded-lg bg-slate-900 border border-amber-400/60 text-amber-200 font-mono font-bold text-xs outline-none"
+            />
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="submit"
+              className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer"
+            >
+              Terapkan
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowGodPvPScoreEditor(false)}
+              className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs cursor-pointer"
+            >
+              Tutup
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* 3D Flipping Card Container — Wide CSS Grid Stacking (No Clipping / No Scrolling) */}
+      <div className="w-full perspective-2000 select-none" id="pvp-card-container">
         <div
-          className={`relative w-full min-h-[560px] sm:min-h-[600px] rounded-3xl transform-style-3d transition-transform duration-700 ease-out ${
+          className={`relative w-full grid grid-cols-1 rounded-2xl sm:rounded-3xl transform-style-3d transition-transform duration-700 ease-out ${
             isFlipped ? 'rotate-y-180' : ''
           }`}
           onClick={() => {
-            // Clicking card during reading reveals options immediately
-            if (cardPhase === 'reading') {
+            if (!isNoTimer && cardPhase === 'reading') {
               handleRevealOptionsEarly();
             }
           }}
         >
           {/* ========================================================= */}
-          {/* SISI DEPAN (SOAL)                                          */}
+          {/* SISI DEPAN (SOAL) — WIDE FULL-WIDTH LAYOUT                */}
           {/* ========================================================= */}
           <div
-            className={`absolute inset-0 w-full h-full backface-hidden rounded-3xl bg-slate-950/95 glass-card ${currentTheme.accentGlowClass} p-5 sm:p-8 flex flex-col justify-between overflow-hidden shadow-2xl`}
+            className={`col-start-1 row-start-1 relative w-full min-h-[430px] sm:min-h-[480px] lg:min-h-[510px] backface-hidden rounded-2xl sm:rounded-3xl glass-card ${currentTheme.accentGlowClass} p-3.5 sm:p-5 lg:p-6 flex flex-col justify-between gap-3 sm:gap-4 overflow-hidden shadow-2xl`}
             id="pvp-card-front"
           >
-            {/* Top Progress Bar: Dynamic depending on Reading vs Answering */}
+            {/* Top Progress Bar */}
             <div className="absolute top-0 left-0 right-0 h-1.5 bg-slate-800/80 overflow-hidden">
-              {cardPhase === 'reading' || cardPhase === 'transitioning' ? (
+              {isNoTimer ? (
+                <div className="h-full w-full bg-gradient-to-r from-emerald-400 via-cyan-400 to-teal-300 opacity-75" />
+              ) : cardPhase === 'reading' || cardPhase === 'transitioning' ? (
                 <div
                   className="h-full bg-gradient-to-r from-cyan-400 to-blue-500 shadow-[0_0_12px_#38bdf8] transition-all duration-100 ease-linear"
                   style={{ width: `${readProgressPct}%` }}
@@ -820,11 +1286,10 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
             </div>
 
             {/* Card Header: Metadata & Live Timer Indicator */}
-            <div className="flex items-center justify-between gap-3 pt-2">
-              {/* Question Counter Badge */}
+            <div className="flex items-center justify-between gap-2 pt-1">
               <div className="flex items-center gap-2">
                 <span
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wide uppercase ${currentTheme.badgeBgClass} flex items-center gap-1.5 shadow-sm`}
+                  className={`px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold tracking-wide uppercase ${currentTheme.badgeBgClass} flex items-center gap-1.5 shadow-sm`}
                 >
                   <Sparkles className={`w-3.5 h-3.5 ${currentTheme.accentClass} animate-pulse`} />
                   Soal {currentQuestionIndex + 1} / {totalQuestions}
@@ -838,10 +1303,18 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
                 </span>
               </div>
 
-              {/* Live Timer Badge (Reading Phase vs Answering Phase) */}
-              {cardPhase === 'reading' || cardPhase === 'transitioning' ? (
+              {/* Live Timer Badge or Untimed Infinity Pill */}
+              {isNoTimer ? (
                 <div
-                  className="flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs sm:text-sm font-bold bg-cyan-950/60 border-cyan-400/40 text-cyan-300 shadow-[0_0_15px_rgba(6,182,212,0.3)] animate-pulse"
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] sm:text-xs font-extrabold bg-emerald-950/65 border-emerald-400/50 text-emerald-200 shadow-[0_0_14px_rgba(16,185,129,0.28)]"
+                  title="Mode PvP Tanpa Waktu"
+                >
+                  <InfinityIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-300" />
+                  <span>Mode Tanpa Waktu</span>
+                </div>
+              ) : cardPhase === 'reading' || cardPhase === 'transitioning' ? (
+                <div
+                  className="flex items-center gap-2 px-3 py-1 rounded-full border text-xs sm:text-sm font-bold bg-cyan-950/60 border-cyan-400/40 text-cyan-300 shadow-[0_0_15px_rgba(6,182,212,0.3)] animate-pulse"
                   title="Waktu membaca soal sebelum opsi muncul"
                 >
                   <Eye className="w-4 h-4 text-cyan-400 animate-pulse" />
@@ -849,21 +1322,15 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
                 </div>
               ) : (
                 <div
-                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full border text-xs sm:text-sm font-bold transition-all duration-300 ${
+                  className={`flex items-center gap-2 px-3 py-1 rounded-full border text-xs sm:text-sm font-bold transition-all duration-300 ${
                     timerUrgent
                       ? 'bg-rose-500/25 border-rose-500/50 text-rose-300 shadow-[0_0_15px_rgba(244,63,94,0.4)] animate-bounce'
                       : 'bg-slate-800/80 border-slate-700/80 text-amber-300 shadow-[0_0_12px_rgba(245,158,11,0.2)]'
                   }`}
                   title="Waktu memilih opsi jawaban"
                 >
-                  <Clock
-                    className={`w-4 h-4 ${timerUrgent ? 'text-rose-400 animate-spin' : 'text-amber-400'}`}
-                  />
-                  <span>
-                    {questionTimerTotal === 0
-                      ? 'Waktu Soal: ∞ (Tanpa Batas)'
-                      : `Waktu Soal: ${questionTimerRemaining.toFixed(1)}s`}
-                  </span>
+                  <Clock className={`w-4 h-4 ${timerUrgent ? 'text-rose-400 animate-spin' : 'text-amber-400'}`} />
+                  <span>Waktu Soal: {questionTimerRemaining.toFixed(1)}s</span>
                 </div>
               )}
 
@@ -880,72 +1347,28 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
               </div>
             </div>
 
-            {/* Question Text in Center-Top */}
+            {/* Question Body — Memoized so 100ms timer ticks never re-render KaTeX DOM */}
             {currentQuestion && (
-              <div className="my-auto py-3 sm:py-6 px-1 sm:px-6 flex flex-col items-center justify-center text-center">
-                <span className="text-[10px] sm:text-xs tracking-widest text-indigo-300/80 uppercase font-semibold mb-2 sm:mb-3 flex items-center gap-1.5 font-display">
-                  <HelpCircle className="w-3.5 h-3.5 text-indigo-400" />
-                  Pertanyaan Kuis
-                </span>
-                <h2
-                  dir="auto"
-                  className={`text-lg sm:text-2xl md:text-3xl font-extrabold text-white tracking-tight leading-relaxed max-w-2xl drop-shadow-md break-words ${
-                    isArabicText(currentQuestion.question) ? 'font-arabic text-xl sm:text-3xl py-1' : 'font-display'
-                  }`}
-                >
-                  {currentQuestion.question}
-                </h2>
-              </div>
+              <PvPQuestionBody
+                questionText={currentQuestion.question}
+                imageUrl={currentQuestion.imageUrl}
+                currentQuestionIndex={currentQuestionIndex}
+                onZoomImage={setZoomedImage}
+              />
             )}
 
-            {/* Bottom Area: Phase 1 (Reading prompt) vs Phase 2 (2x2 Answer Grid) */}
-            {cardPhase === 'answering' ? (
-              /* FASE MENJAWAB: 2x2 Answer Options Grid muncul */
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-4 pt-2 animate-fade-in-up">
-                {optionsList.map((opt, idx) => {
-                  const style = OPTION_STYLES[opt.key];
-                  const isArabicOpt = isArabicText(opt.text);
-                  return (
-                    <button
-                      key={opt.key}
-                      id={`pvp-option-${opt.key.toLowerCase()}`}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleAnswerSelect(opt.key);
-                      }}
-                      className={`group relative flex items-center p-3 sm:p-4 md:p-5 min-h-[58px] sm:min-h-[74px] md:min-h-[82px] rounded-xl sm:rounded-2xl bg-slate-900/75 backdrop-blur-md border ${style.border} ${style.hover} text-left transition-all duration-200 active:scale-[0.98] cursor-pointer shadow-md`}
-                    >
-                      {/* Option Badge (A, B, C, D) */}
-                      <div
-                        className={`shrink-0 w-9 h-9 sm:w-11 sm:h-11 md:w-12 md:h-12 rounded-xl sm:rounded-2xl ${style.badgeBg} ${style.badgeText} flex items-center justify-center font-black text-base sm:text-lg md:text-xl shadow-md group-hover:scale-110 transition-transform duration-200 mr-3 sm:mr-3.5`}
-                      >
-                        {opt.key}
-                      </div>
-
-                      {/* Option Text (Supporting Arabic Harakat & Clean Numbers) */}
-                      <div className="flex-1 min-w-0 overflow-visible py-0.5" dir="auto">
-                        <p
-                          className={`font-bold text-slate-100 group-hover:text-white harakat-text break-words ${
-                            isArabicOpt
-                              ? 'font-arabic text-base sm:text-lg md:text-xl leading-relaxed'
-                              : 'text-sm sm:text-base md:text-lg leading-snug'
-                          }`}
-                        >
-                          {opt.text}
-                        </p>
-                      </div>
-
-                      {/* Keyboard shortcut badge */}
-                      <span className="hidden md:inline-block ml-2 px-2 py-1 rounded-md text-xs font-mono font-semibold text-slate-400 bg-slate-800/90 border border-slate-700/80 group-hover:border-slate-500 shadow-sm">
-                        {idx + 1}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
+            {/* Bottom Area: Reading prompt vs Memoized Wide Options Grid */}
+            {cardPhase === 'answering' || isNoTimer ? (
+              currentQuestion && (
+                <PvPOptionsGrid
+                  options={currentQuestion.options}
+                  optionImages={currentQuestion.optionImages}
+                  onSelectOption={handleAnswerSelect}
+                  onZoomImage={setZoomedImage}
+                />
+              )
             ) : (
-              /* FASE MEMBACA SOAL / TRANSISI: OPSI BELUM MUNCUL */
-              <div className="p-4 sm:p-6 rounded-2xl bg-slate-900/60 border border-cyan-500/30 backdrop-blur-md text-center flex flex-col items-center justify-center gap-3 animate-fade-in-up">
+              <div className="p-3.5 sm:p-5 rounded-2xl glass-tile !border-cyan-400/40 text-center flex flex-col items-center justify-center gap-2.5 animate-fade-in-up">
                 <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-cyan-300">
                   <span className="relative flex h-2.5 w-2.5">
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
@@ -957,14 +1380,14 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
                   </span>
                 </div>
 
-                {/* Instant reveal button for fast readers */}
                 <button
+                  type="button"
                   id="pvp-btn-reveal-options"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleRevealOptionsEarly();
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-bold text-xs sm:text-sm hover:from-cyan-400 hover:to-indigo-500 active:scale-95 shadow-[0_0_18px_rgba(6,182,212,0.4)] transition-all cursor-pointer"
+                  className="quiz-option-btn inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 text-white font-bold text-xs sm:text-sm hover:from-cyan-400 hover:to-indigo-500 active:scale-95 shadow-[0_0_18px_rgba(6,182,212,0.4)] transition-all cursor-pointer"
                 >
                   <Zap className="w-4 h-4 text-yellow-300" />
                   <span>Tampilkan Opsi Sekarang</span>
@@ -976,8 +1399,13 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
             )}
 
             {/* Keyboard tip footer */}
-            <div className="pt-2 flex items-center justify-between text-[11px] text-slate-400/80">
-              {cardPhase === 'reading' ? (
+            <div className="pt-1 flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400/80">
+              {isNoTimer ? (
+                <>
+                  <span className="hidden sm:inline">Tekan tombol [1 - 4] atau [A - D] di keyboard</span>
+                  <span className="ml-auto text-emerald-300/90 font-semibold">∞ PvP Tanpa Batas Waktu</span>
+                </>
+              ) : cardPhase === 'reading' ? (
                 <>
                   <span className="hidden sm:inline">Persiapkan diri membaca pertanyaan kuis</span>
                   <span className="ml-auto">Tekan [Spasi] atau klik kartu untuk lewati jeda baca</span>
@@ -992,44 +1420,45 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
           </div>
 
           {/* ========================================================= */}
-          {/* SISI BELAKANG (JAWABAN) - EMERALD NEON GLOWING             */}
+          {/* SISI BELAKANG (JAWABAN) — WIDE EMERALD LIQUID GLASS       */}
           {/* ========================================================= */}
           <div
-            className={`absolute inset-0 w-full h-full backface-hidden rotate-y-180 rounded-3xl glass-emerald-card shadow-neon-emerald p-6 sm:p-8 flex flex-col justify-between overflow-hidden transition-all duration-300 ${
-              isFlipped
-                ? 'opacity-100 pointer-events-auto visible'
-                : 'opacity-0 pointer-events-none invisible'
+            className={`col-start-1 row-start-1 relative w-full min-h-[430px] sm:min-h-[480px] lg:min-h-[510px] backface-hidden rotate-y-180 rounded-2xl sm:rounded-3xl glass-emerald-card shadow-neon-emerald p-4 sm:p-6 lg:p-7 flex flex-col justify-between gap-3 overflow-hidden transition-all duration-300 ${
+              isFlipped ? 'opacity-100 pointer-events-auto visible' : 'opacity-0 pointer-events-none invisible'
             }`}
             id="pvp-card-back"
             aria-hidden={!isFlipped}
           >
             {/* Top Auto-advance Progress Bar */}
             <div className="absolute top-0 left-0 right-0 h-1.5 bg-emerald-950/80 overflow-hidden">
-              <div
-                className="h-full bg-emerald-300 shadow-[0_0_12px_#6ee7b7] transition-all duration-100 ease-linear"
-                style={{ width: `${answerProgressPct}%` }}
-              />
+              {isNoTimer ? (
+                <div className="h-full w-full bg-emerald-300/75" />
+              ) : (
+                <div
+                  className="h-full bg-emerald-300 shadow-[0_0_12px_#6ee7b7] transition-all duration-100 ease-linear"
+                  style={{ width: `${answerProgressPct}%` }}
+                />
+              )}
             </div>
 
             {/* Header Status Indicator */}
-            <div className="flex items-center justify-between gap-3 pt-2">
-              {/* Status Badge */}
+            <div className="flex items-center justify-between gap-3 pt-1">
               {displayedBackResult?.isCorrect ? (
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-500/30 border border-emerald-300/40 text-emerald-100 shadow-md">
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/30 border border-emerald-300/40 text-emerald-100 shadow-md">
                   <CheckCircle2 className="w-5 h-5 text-emerald-200 stroke-[2.5]" />
                   <span className="text-sm sm:text-base font-extrabold tracking-wide uppercase font-display">
                     Jawaban Benar! (+{displayedBackResult.scoreGained} Poin)
                   </span>
                 </div>
               ) : displayedBackResult?.isTimedOut ? (
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-amber-500/30 border border-amber-300/40 text-amber-100 shadow-md">
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/30 border border-amber-300/40 text-amber-100 shadow-md">
                   <TimerOff className="w-5 h-5 text-amber-200 stroke-[2.5]" />
                   <span className="text-sm sm:text-base font-extrabold tracking-wide uppercase font-display">
                     Waktu Habis! (+0 Poin)
                   </span>
                 </div>
               ) : (
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-rose-500/30 border border-rose-300/40 text-rose-100 shadow-md">
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-rose-500/30 border border-rose-300/40 text-rose-100 shadow-md">
                   <XCircle className="w-5 h-5 text-rose-200 stroke-[2.5]" />
                   <span className="text-sm sm:text-base font-extrabold tracking-wide uppercase font-display">
                     Jawaban Salah! (+0 Poin)
@@ -1037,39 +1466,83 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
                 </div>
               )}
 
-              {/* Answer countdown timer pill */}
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/70 border border-emerald-400/30 text-emerald-200 text-xs sm:text-sm font-semibold font-mono">
-                <Clock className="w-3.5 h-3.5 text-emerald-300" />
-                <span>
-                  {answerTimerTotal === 0 ? 'Next: Instan' : `Next: ${answerTimerRemaining.toFixed(1)}s`}
-                </span>
-              </div>
+              {/* Answer countdown or Manual Mode badge */}
+              {isNoTimer ? (
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/70 border border-emerald-400/35 text-emerald-200 text-xs font-bold">
+                  <InfinityIcon className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>Lanjut Manual</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-950/70 border border-emerald-400/30 text-emerald-200 text-xs sm:text-sm font-semibold font-mono">
+                  <Clock className="w-3.5 h-3.5 text-emerald-300" />
+                  <span>
+                    {answerTimerTotal === 0 ? 'Next: Instan' : `Next: ${answerTimerRemaining.toFixed(1)}s`}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* Center Body: Giant Key Letter & Text */}
+            {/* Center Body: Giant Key Letter, Text, Optional Visual & Explanation */}
             {displayedBackQuestion && (
-              <div className="my-auto py-4 flex flex-col items-center justify-center text-center">
-                <span className="text-xs sm:text-sm uppercase tracking-widest text-emerald-200 font-bold mb-1 font-display">
+              <div className="my-auto py-2 flex flex-col items-center justify-center text-center gap-3">
+                <span className="text-xs sm:text-sm uppercase tracking-widest text-emerald-200 font-bold font-display">
                   Kunci Jawaban Yang Benar
                 </span>
 
-                {/* Giant Letter Badge */}
-                <div className="w-24 h-24 sm:w-28 sm:h-28 my-3 rounded-3xl bg-emerald-950/80 border-2 border-emerald-300/60 shadow-[0_0_35px_rgba(16,185,129,0.8)] flex items-center justify-center transform hover:scale-105 transition-transform duration-300">
-                  <span className="text-6xl sm:text-7xl font-black text-emerald-300 tracking-tight drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)] font-display">
-                    {displayedBackQuestion.correctAnswer}
-                  </span>
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-6 w-full max-w-4xl">
+                  <div className="shrink-0 w-20 h-20 sm:w-24 sm:h-24 rounded-3xl bg-emerald-950/80 border-2 border-emerald-300/60 shadow-[0_0_30px_rgba(16,185,129,0.75)] flex items-center justify-center">
+                    <span className="text-5xl sm:text-6xl font-black text-emerald-300 tracking-tight drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)] font-display">
+                      {displayedBackQuestion.correctAnswer}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col items-center sm:items-start gap-2.5 max-w-2xl">
+                    {backCorrectImage && (
+                      <img
+                        src={backCorrectImage}
+                        alt={`Kunci Jawaban ${displayedBackQuestion.correctAnswer}`}
+                        referrerPolicy="no-referrer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setZoomedImage({
+                            src: backCorrectImage,
+                            caption: `Kunci Jawaban ${displayedBackQuestion.correctAnswer}`,
+                          });
+                        }}
+                        className="max-h-36 sm:max-h-40 object-contain rounded-xl border border-emerald-300/45 bg-emerald-950/70 p-1.5 cursor-zoom-in shadow-lg"
+                      />
+                    )}
+                    {backCorrectText && (
+                      <div
+                        className="px-4 py-2.5 rounded-2xl bg-emerald-950/60 border border-emerald-400/30 backdrop-blur-md"
+                        dir="auto"
+                      >
+                        <p
+                          className={`font-bold text-white harakat-text ${
+                            isArabicText(backCorrectText)
+                              ? 'font-arabic text-lg sm:text-2xl leading-relaxed'
+                              : 'text-base sm:text-xl leading-snug'
+                          }`}
+                        >
+                          <MathText text={backCorrectText} />
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
-                {/* Correct text description */}
-                <div className="max-w-xl mx-auto px-4 py-3 rounded-2xl bg-emerald-950/60 border border-emerald-400/30 mt-1 backdrop-blur-md">
-                  <p className="text-base sm:text-xl font-bold text-white leading-relaxed">
-                    {displayedBackQuestion.options[displayedBackQuestion.correctAnswer]}
-                  </p>
-                </div>
+                {displayedBackQuestion.explanation && (
+                  <div className="max-w-3xl w-full px-4 py-2.5 rounded-2xl bg-slate-950/45 border border-emerald-300/25 text-left flex items-start gap-2.5">
+                    <BookOpen className="w-4 h-4 text-emerald-300 shrink-0 mt-0.5" />
+                    <p className="text-xs sm:text-sm text-emerald-50/95 leading-relaxed">
+                      <strong className="text-emerald-300">Pembahasan:</strong>{' '}
+                      <MathText text={displayedBackQuestion.explanation} />
+                    </p>
+                  </div>
+                )}
 
-                {/* If user picked wrong, show what they answered */}
                 {!displayedBackResult?.isCorrect && (
-                  <div className="mt-3 text-xs sm:text-sm text-emerald-100/90 font-medium">
+                  <div className="text-xs sm:text-sm text-emerald-100/90 font-medium">
                     {displayedBackResult?.isTimedOut ? (
                       <span className="text-amber-200 font-semibold">
                         Kamu tidak sempat memilih jawaban sebelum waktu habis.
@@ -1079,29 +1552,31 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
                         Pilihan kamu:{' '}
                         <span className="font-bold text-rose-200 line-through">
                           ({displayedBackResult?.selectedOption}){' '}
-                          {displayedBackResult?.selectedOption
-                            ? displayedBackQuestion.options[displayedBackResult.selectedOption]
-                            : ''}
+                          {displayedBackResult?.selectedOption ? (
+                            <MathText text={displayedBackQuestion.options[displayedBackResult.selectedOption] || ''} />
+                          ) : (
+                            ''
+                          )}
                         </span>
                       </span>
                     )}
                   </div>
                 )}
-
-                {/* Explanation if present */}
-                {displayedBackQuestion.explanation && (
-                  <div className="mt-3 max-w-lg mx-auto p-2.5 rounded-xl bg-emerald-950/70 border border-emerald-400/20 text-xs text-emerald-100 text-left">
-                    <span className="font-bold text-emerald-300 block mb-0.5">💡 Pembahasan:</span>
-                    <p className="leading-relaxed line-clamp-3">{displayedBackQuestion.explanation}</p>
-                  </div>
-                )}
               </div>
             )}
 
-            {/* Footer: Skip to Next Question (Auto-Next notification) */}
-            <div className="pt-2 flex items-center justify-between gap-4">
+            {/* Footer: Next Question Button */}
+            <div className="pt-1 flex items-center justify-between gap-4">
               <div className="text-xs text-emerald-100/80 hidden sm:block">
-                {answerTimerTotal === 0 ? (
+                {isNoTimer ? (
+                  <span>
+                    Tekan{' '}
+                    <kbd className="px-1.5 py-0.5 rounded bg-emerald-900/80 border border-emerald-500/50 font-mono">
+                      Spasi
+                    </kbd>{' '}
+                    atau klik tombol di kanan untuk lanjut
+                  </span>
+                ) : answerTimerTotal === 0 ? (
                   <span>Transisi instan ke soal berikutnya...</span>
                 ) : (
                   <span>
@@ -1119,17 +1594,16 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
               </div>
 
               <button
+                type="button"
                 id="pvp-btn-skip-answer"
                 onClick={(e) => {
                   e.stopPropagation();
                   advanceToNext();
                 }}
-                className="ml-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-emerald-950 font-extrabold text-sm sm:text-base shadow-lg hover:bg-emerald-50 active:scale-95 transition-all cursor-pointer"
+                className="quiz-option-btn ml-auto inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white text-emerald-950 font-extrabold text-sm sm:text-base shadow-lg hover:bg-emerald-50 active:scale-95 transition-all cursor-pointer"
               >
                 <span>
-                  {currentQuestionIndex + 1 >= totalQuestions
-                    ? 'Lihat Papan Skor PvP'
-                    : 'Soal Berikutnya'}
+                  {currentQuestionIndex + 1 >= totalQuestions ? 'Lihat Papan Skor PvP' : 'Soal Berikutnya'}
                 </span>
                 <ArrowRight className="w-4 h-4" />
               </button>
@@ -1137,6 +1611,38 @@ export const PvPGameView: React.FC<PvPGameViewProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Fullscreen Visual Lightbox Modal */}
+      {zoomedImage && (
+        <div
+          className="fixed inset-0 z-[100] bg-slate-950/88 backdrop-blur-xl flex items-center justify-center p-4 animate-fade-in-up"
+          onClick={() => setZoomedImage(null)}
+        >
+          <div
+            className="relative max-w-5xl w-full glass-modal rounded-3xl p-4 sm:p-6 flex flex-col items-center gap-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-full flex items-center justify-between gap-3">
+              <span className="text-xs sm:text-sm font-bold text-cyan-200">
+                {zoomedImage.caption || 'Pratinjau Visual'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setZoomedImage(null)}
+                className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <img
+              src={zoomedImage.src}
+              alt={zoomedImage.caption || 'Visual'}
+              referrerPolicy="no-referrer"
+              className="max-h-[78vh] w-auto max-w-full object-contain rounded-2xl bg-slate-950/70 p-2 border border-white/15"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
